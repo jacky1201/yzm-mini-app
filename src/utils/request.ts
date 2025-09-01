@@ -3,7 +3,8 @@ import { useUserStore } from '../store/user'
 // const appGlobalData = getApp().globalData
 // const baseUrl = "https://meilin.cinlet.cn/"
 // const baseUrl = 'http://139.224.226.25:9001'
-const baseUrl = 'https://qr-uat.emdlz.com.cn'
+// const baseUrl = 'https://qr-uat.emdlz.com.cn'
+const baseUrl = 'https://qr.emdlz.com.cn'
 //  const baseUrl =  "http://10.34.209.100:19204";	// 顾问端生产环境
 // const baseUrl =  "http://10.34.203.133:19098/";	// 顾问端生产环境
 const tokenKey = 'accessToken'

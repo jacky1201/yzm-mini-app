@@ -34,6 +34,20 @@
 				"navigationBarTitleText": "稽查",
 				"navigationBarBackgroundColor": "#522870"
 			}
+		},
+		{
+			"path": "pages/privacy/index",
+			"style": {
+				"navigationBarTitleText": "隐私政策",
+				"navigationBarBackgroundColor": "#522870"
+			}
+		},
+		{
+			"path": "pages/agreement/index",
+			"style": {
+				"navigationBarTitleText": "用户协议",
+				"navigationBarBackgroundColor": "#522870"
+			}
 		}
   ],
  

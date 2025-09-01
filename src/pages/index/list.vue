@@ -60,11 +60,12 @@
           <view class="item-info">
             <text class="info-text">稽查点类型: {{ item.inspectionPointType }}</text>
           </view>
-          <view class="item-info">
-            <text class="info-text">批发市场: {{ item.marketName }}</text>
-          </view>
+          
           <view class="item-info">
             <text class="info-text">客户/门店名称: {{ item.customerStoreName }}</text>
+          </view>
+          <view class="item-info">
+            <text class="info-text">稽查地点: {{ item.marketName }}</text>
           </view>
         </view>
         
@@ -81,8 +82,37 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, computed } from 'vue'
 import businessApi from '@/api/business'
+import { useUserStore } from '@/store/user'
+
+const userStore = useUserStore()
+
+// 登录状态检查
+const isLoggedIn = computed(() => {
+	return !!userStore.getToken()
+})
+
+// 检查登录状态的通用方法
+const checkLoginStatus = () => {
+	if (!isLoggedIn.value) {
+		uni.showModal({
+			title: '提示',
+			content: '请先登录后使用此功能',
+			confirmText: '去登录',
+			cancelText: '取消',
+			success: (res) => {
+				if (res.confirm) {
+					uni.navigateTo({
+						url: '/pages/login/index'
+					})
+				}
+			}
+		})
+		return false
+	}
+	return true
+}
 
 // 稽查记录数据类型
 interface AuditRecord {
@@ -99,10 +129,11 @@ const dateRange = ref<[number, number] | []>([])
 
 // 稽查点类型选项
 const auditTypeOptions = [
-  '批发市场',
   '客户大仓',
   'KA门店',
-  '其他门店'
+  '其他门店',
+  '批发市场',
+
 ]
 
 // 选中的稽查点类型
@@ -147,6 +178,8 @@ const formatDateTime = (timestamp: number): string => {
 
 // 获取稽查记录列表
 const fetchInspectionList = async () => {
+  if (!checkLoginStatus()) return
+  
   try {
     loading.value = true
     
@@ -164,6 +197,12 @@ const fetchInspectionList = async () => {
     const response = await businessApi.getInspectionList(params)
     auditList.value = response.data.records || []
     console.log(auditList.value)
+  } catch (error) {
+    console.error('获取稽查记录失败:', error)
+    uni.showToast({
+      title: '获取数据失败',
+      icon: 'none'
+    })
   } finally {
     loading.value = false
   }
@@ -201,16 +240,18 @@ const showTypeSelector = () => {
 
 // 处理列表项点击
 const handleItemClick = (item: AuditRecord) => {
-  console.log('点击了稽查记录:', item)
-  uni.showToast({
-    title: `点击了记录 ${item.id}`,
-    icon: 'none'
-  })
+  // console.log('点击了稽查记录:', item)
+  // uni.showToast({
+  //   title: `点击了记录 ${item.id}`,
+  //   icon: 'none'
+  // })
 }
 
 // 页面加载时获取数据
 onMounted(() => {
-  fetchInspectionList()
+  if (isLoggedIn.value) {
+    fetchInspectionList()
+  }
 })
 </script>
 

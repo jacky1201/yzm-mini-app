@@ -33,13 +33,30 @@
              <!-- 批发市场 -->
        <view class="form-item" v-if="selectedInspectionType === '批发市场'">
          <text class="form-label">批发市场:</text>
-         <input 
-           class="form-input" 
-           placeholder="请输入批发市场名称" 
-           v-model="marketName"
-         />
+        
+         <uni-combox
+            v-model="marketName"
+            :candidates="wholesaleMarket"
+            placeholder="请选择或输入批发市场"
+            :filter="true"
+            :clear-icon="true"
+            @change="onMarketChange"
+          />
+         
        </view>
-
+         <!-- 档口名称 -->
+         <view class="form-item" v-if="selectedInspectionType === '批发市场'">
+          <text class="form-label">档口名称:</text>
+          <view class="store-location-container">
+            <view class="store-info" @click="chooseStoreLocation">
+              <view class="store-name-section">
+                <text class="store-name">{{ backupField2 || '请选择门店位置' }}</text>
+              </view>
+              <uni-icons type="location" size="16" color="#007AFF"></uni-icons>
+            </view>
+            <text class="location-tip">点击选择门店位置</text>
+          </view>
+        </view>
                <!-- 客户大仓 -->
         <view class="form-item" v-if="selectedInspectionType === '客户大仓'">
           <text class="form-label">客户大仓:</text>
@@ -69,13 +86,17 @@
        <!-- 其他门店 -->
        <view class="form-item" v-if="selectedInspectionType === '其他门店'">
          <text class="form-label">其他门店:</text>
-         <input 
-           class="form-input" 
-           placeholder="请输入门店名称" 
-           v-model="otherStoreName"
-         />
+         <view class="store-location-container">
+           <view class="store-info" @click="chooseStoreLocation">
+             <view class="store-name-section">
+               <text class="store-name">{{ otherStoreName || '请选择门店位置' }}</text>
+             </view>
+             <uni-icons type="location" size="16" color="#007AFF"></uni-icons>
+           </view>
+           <text class="location-tip">点击选择门店位置</text>
+         </view>
        </view>
-
+     
       <!-- 操作按钮 -->
       <view class="action-buttons">
         <button 
@@ -122,11 +143,11 @@
                  <text class="upload-tip">门头照必传，只能拍照(不可用相册)</text>
       </view>
 
-      <!-- 库存照 -->
+      <!-- 稽查点场景照片 -->
       <view class="upload-item">
         <view class="upload-title">
-          <text class="upload-label">库存照</text>
-          <text class="upload-count">({{ inventoryPhotos.length }})</text>
+          <text class="upload-label">稽查点场景照片 <text class="required">*</text></text>
+          <text class="upload-count">{{ inventoryPhotos.length }}/5</text>
         </view>
         <view class="upload-content">
           <uni-file-picker
@@ -143,13 +164,13 @@
             </view>
           </uni-file-picker>
         </view>
-        <text class="upload-tip">说明:可放入仓库/货架照片</text>
+        <text class="upload-tip">扫码货物的仓库或货架照片（至少1张）</text>
       </view>
 
-      <!-- 产品照 -->
+      <!-- 产品细节照 -->
       <view class="upload-item">
         <view class="upload-title">
-          <text class="upload-label">产品照</text>
+          <text class="upload-label">产品细节照</text>
           <text class="upload-count">({{ productPhotos.length }})</text>
         </view>
         <view class="upload-content">
@@ -201,6 +222,14 @@
           </view>
           
          <view class="popup-content">
+          <view class="popup-form-item">
+               <view class="popup-label">
+                 <text class="label-text">示例：</text>
+               </view>
+               <image :src="examplePng" 
+               mode="widthFix" 
+               ></image>
+          </view>
              <!-- 批次号 -->
              <view class="popup-form-item">
                <view class="popup-label">
@@ -298,7 +327,36 @@
 <script lang="ts" setup>
 import { ref, computed, onMounted } from 'vue'
 import businessApi from '@/api/business'
+import examplePng from '@/static/image/example.png'
+import { useUserStore } from '@/store/user'
 
+const userStore = useUserStore()
+
+// 登录状态检查
+const isLoggedIn = computed(() => {
+	return !!userStore.getToken()
+})
+
+// 检查登录状态的通用方法
+const checkLoginStatus = () => {
+	if (!isLoggedIn.value) {
+		uni.showModal({
+			title: '提示',
+			content: '请先登录后使用此功能',
+			confirmText: '去登录',
+			cancelText: '取消',
+			success: (res) => {
+				if (res.confirm) {
+					uni.navigateTo({
+						url: '/pages/login/index'
+					})
+				}
+			}
+		})
+		return false
+	}
+	return true
+}
 // 位置信息
 const currentAddress = ref()
 const latitude = ref<number>(0)
@@ -326,6 +384,9 @@ const selectedKa = ref<string>('')
 
 // 其他门店名称
 const otherStoreName = ref<string>('')
+
+// 档口名称
+const backupField2 = ref<string>('')
 
 // 扫描计数
 const scanArr= ref<{qrcode:string,type:'scan' | 'manual'}[]>([])
@@ -359,7 +420,7 @@ const canStartScan = computed(() => {
   
   switch (selectedInspectionType.value) {
     case '批发市场':
-      return marketName.value.trim()
+      return marketName.value.trim() && backupField2.value.trim()
     case '客户大仓':
       return selectedCustomer.value
     case 'KA门店':
@@ -375,9 +436,10 @@ const canSubmit = computed(() => {
   // 检查基本信息是否完整
   const hasBasicInfo = canStartScan.value
   // 检查门头照是否已上传（必传）
-  const hasStorefrontPhoto = storefrontPhotos.value.length > 0
-  
-  return hasBasicInfo && hasStorefrontPhoto
+  const hasStorefrontPhoto = storefrontPhotos.value.length > 0 
+  // 检查稽查点场景照片是否已上传（必传）
+  const hasInventoryPhoto = inventoryPhotos.value.length > 0 
+  return hasBasicInfo  && hasStorefrontPhoto && hasInventoryPhoto
 })
 
 // WGS84转GCJ02坐标转换（简化版）
@@ -537,10 +599,15 @@ const showInspectionTypeSelector = () => {
       selectedCustomer.value = ''
       selectedKa.value = ''
       otherStoreName.value = ''
+      backupField2.value = ''
     }
   })
 }
-
+// 批发市场选择变化
+const onMarketChange = (value: string) => {
+  marketName.value = value
+  console.log('选择的批发市场:', value)
+}
 // 客户大仓选择变化
 const onCustomerChange = (value: string) => {
   selectedCustomer.value = value
@@ -551,6 +618,43 @@ const onCustomerChange = (value: string) => {
 const onKaChange = (value: string) => {
   selectedKa.value = value
   console.log('选择的KA门店:', value)
+}
+
+// 选择门店位置
+const chooseStoreLocation = () => {
+  uni.chooseLocation({
+    success: (res) => {
+      console.log('选择位置成功:', res)
+      
+      if (selectedInspectionType.value === '批发市场') {
+        // 批发市场：设置档口名称
+        backupField2.value = res.name || '未知档口'
+      } else if (selectedInspectionType.value === '其他门店') {
+        // 其他门店：只保留name字段
+        otherStoreName.value = res.name || '未知门店'
+      }
+      
+      uni.showToast({
+        title: '位置已选择',
+        icon: 'success'
+      })
+    },
+    fail: (err) => {
+      console.error('选择位置失败:', err)
+      if (err.errMsg.includes('auth deny')) {
+        uni.showModal({
+          title: '位置权限被拒绝',
+          content: '请在设置中开启位置权限，或手动输入门店信息',
+          showCancel: false
+        })
+      } else {
+        uni.showToast({
+          title: '选择位置失败',
+          icon: 'none'
+        })
+      }
+    }
+  })
 }
 
 // 手动输入
@@ -640,7 +744,21 @@ const confirmManualInput = async () => {
     })
     return
   }
-  
+  const params = {
+      batchNumber: formatBatchDate(),
+      imei: shiftNumber.value.trim(),
+      activationDateHHmm: productionTimeValue.value || ''
+    }
+  scanArr.value.push({
+      qrcode:`${params.batchNumber}-${params.activationDateHHmm}-${params.imei}`,
+      type:'manual',
+  })
+  uni.showToast({
+      title: '添加成功',
+      icon: 'none'
+  })
+  manualInputPopup.value?.close()
+  return false
   try {
     uni.showLoading({ title: '查询中...' })
     
@@ -680,9 +798,22 @@ const confirmManualInput = async () => {
             }
         })
     }else{
-        uni.showToast({
-            title: '未查询到相关数据',
-            icon: 'none'
+      manualInputPopup.value?.close()
+        uni.showModal({
+            title: '提示',
+            content: '未查询到相关数据，是否添加通配符添加？',
+            success: (res) => {
+              if(res.confirm){
+                scanArr.value.push({
+                    qrcode:`${params.batchNumber}-${params.activationDateHHmm}-${params.imei}*`,
+                    type:'manual',
+                })
+                uni.showToast({
+                    title: '添加成功',
+                    icon: 'none'
+                })
+              }
+            }
         })
     }
  
@@ -707,32 +838,64 @@ const startScan = () => {
     return
   }
   
-  uni.scanCode({
-    success: (res) => {
+  // 递归扫码函数
+  const scanLoop = () => {
+    uni.scanCode({
+      success: (res) => {
         let url = res.result
         if (url.startsWith('https://qr.emdlz.com.cn') || url.startsWith('https://qr.emdlz.com.cn')) {
-            scanArr.value.push({
-                qrcode:url,
-                type:'scan',
-            })
-            uni.showToast({
-                title: '扫码成功',
-                icon: 'success'
-            })
-        }else{
-            uni.showToast({
-                title: '二维码不合法',
-                icon: 'none'
-            })
+          scanArr.value.push({
+            qrcode: url,
+            type: 'scan',
+          })
+          uni.showToast({
+            title: '扫码成功',
+            icon: 'success'
+          })
+          // 扫码成功后继续扫码
+          setTimeout(() => {
+            scanLoop()
+          }, 500) // 延迟500ms后继续扫码
+        } else {
+          uni.showToast({
+            title: '二维码不合法',
+            icon: 'none'
+          })
+          // 二维码不合法也继续扫码
+          setTimeout(() => {
+            scanLoop()
+          }, 500)
         }
-      
-     
-    },
-    fail: (err) => {
-      console.error('扫码失败:', err)
-    }
-  })
+      },
+      fail: (err) => {
+        console.error('扫码失败:', err)
+        // 扫码失败时询问用户是否继续
+        uni.showModal({
+          title: '扫码失败',
+          content: '是否继续扫码？',
+          success: (modalRes) => {
+            if (modalRes.confirm) {
+              // 用户选择继续扫码
+              scanLoop()
+            } else {
+              // 用户选择取消
+              uni.showToast({
+                title: '已停止扫码',
+                icon: 'none'
+              })
+            }
+          }
+        })
+      }
+    })
+  }
+  
+  // 开始扫码循环
+  scanLoop()
 }
+
+const prefixUrl = 'https://qr.emdlz.com.cn'
+// const prefixUrl = 'https://qr-uat.emdlz.com.cn'
 
 // 门头照选择
 const onStorefrontSelect = async (e: any) => {
@@ -749,7 +912,7 @@ const onStorefrontSelect = async (e: any) => {
       
       const uploadedFile = {
           ...file,
-          url:'http://139.224.226.25:9001'+  uploadResult.data,
+          url: prefixUrl +  uploadResult.data,
         }
       
       storefrontPhotos.value = [uploadedFile]
@@ -775,9 +938,9 @@ const onStorefrontDelete = (e: any) => {
   console.log('门头照删除:', e)
 }
 
-// 库存照选择
+// 稽查点场景照片选择
 const onInventorySelect = async (e: any) => {
-  console.log('库存照选择:', e)
+  console.log('稽查点场景照片选择:', e)
   if (e.tempFiles && e.tempFiles.length > 0) {
     const file = e.tempFiles[0]
     
@@ -788,9 +951,9 @@ const onInventorySelect = async (e: any) => {
       // 更新文件信息，添加服务器返回的URL
       const uploadedFile = {
           ...file,
-          url: 'http://139.224.226.25:9001'+ uploadResult.data,
+          url: prefixUrl+ uploadResult.data,
         }
-        // 添加到库存照列表
+        // 添加到稽查点场景照片列表
         inventoryPhotos.value.push(uploadedFile)
         
         uni.showToast({
@@ -799,7 +962,7 @@ const onInventorySelect = async (e: any) => {
         })
       
     } catch (error) {
-      console.error('库存照上传失败:', error)
+      console.error('稽查点场景照片上传失败:', error)
       uni.showToast({
         title: '上传失败，请重试',
         icon: 'none'
@@ -810,14 +973,14 @@ const onInventorySelect = async (e: any) => {
   }
 }
 
-// 库存照删除
+// 稽查点场景照片删除
 const onInventoryDelete = (e: any) => {
-  console.log('库存照删除:', e)
+  console.log('稽查点场景照片删除:', e)
 }
 
-// 产品照选择
+// 产品细节照选择
 const onProductSelect = async (e: any) => {
-  console.log('产品照选择:', e)
+  console.log('产品细节照选择:', e)
   if (e.tempFiles && e.tempFiles.length > 0) {
     const file = e.tempFiles[0]
     
@@ -829,10 +992,10 @@ const onProductSelect = async (e: any) => {
        // 更新文件信息，添加服务器返回的URL
        const uploadedFile = {
           ...file,
-          url: 'http://139.224.226.25:9001'+ uploadResult.data,
+          url: prefixUrl+ uploadResult.data,
         }
         
-        // 添加到库存照列表
+        // 添加到稽查点场景照片列表
         productPhotos.value.push(uploadedFile)
         
         uni.showToast({
@@ -841,7 +1004,7 @@ const onProductSelect = async (e: any) => {
         })
       
     } catch (error) {
-      console.error('产品照上传失败:', error)
+      console.error('产品细节照上传失败:', error)
       uni.showToast({
         title: '上传失败，请重试',
         icon: 'none'
@@ -852,9 +1015,9 @@ const onProductSelect = async (e: any) => {
   }
 }
 
-// 产品照删除
+// 产品细节照删除
 const onProductDelete = (e: any) => {
-  console.log('产品照删除:', e)
+  console.log('产品细节照删除:', e)
 }
 
 // 提交表单
@@ -877,6 +1040,15 @@ const submitForm = () => {
     return
   }
   
+  // 检查稽查点场景照片是否已上传
+  if (inventoryPhotos.value.length === 0) {
+    uni.showToast({
+      title: '请上传稽查点场景照片',
+      icon: 'none'
+    })
+    return
+  }
+  
   if (!canSubmit.value) {
     uni.showToast({
       title: '请完善必填信息',
@@ -888,8 +1060,8 @@ const submitForm = () => {
   storefrontPhotos.value.forEach((item:any)=>{
     if(item.url){
         qrInspectionImageList.push({
-            url:item.url,
-            imageType:'1',
+            imgUrl:item.url,
+            imgType:'1',
         })
     }
     
@@ -897,39 +1069,51 @@ const submitForm = () => {
   inventoryPhotos.value.forEach((item:any)=>{   
     if(item.url){
         qrInspectionImageList.push({
-            url:item.url,
-            imageType:'2',
+            imgUrl:item.url,
+            imgType:'2',
         })
     }
   })
   productPhotos.value.forEach((item:any)=>{     
     if(item.url){
         qrInspectionImageList.push({
-            url:item.url,
-            imageType:'3',
+            imgUrl:item.url,
+            imgType:'3',
         })
     }
   })
   const { adcode,district,province,city,city_code } =currentAddress.value.addInfo
+  
+  // 使用当前位置的经纬度和地址信息
+  const finalLatitude = latitude.value
+  const finalLongitude = longitude.value
+  const finalLocation = currentAddress.value.address
+  
   const formData = {
-    latitude: latitude.value,
-    longitude: longitude.value,
+    latitude: finalLatitude,
+    longitude: finalLongitude,
     inspectionProvince:province,
     inspectionCity:city,
     inspectionCityCode:city_code,
     inspectionRegion:district,
     inspectionRegionCode:adcode,
-    inspectionLocation: currentAddress.value.address,
+    inspectionLocation: finalLocation,
     inspectionPointType:selectedInspectionType.value,
     customerStoreName:selectedInspectionType.value === '批发市场' ? marketName.value :    
                     selectedInspectionType.value === '客户大仓' ? selectedCustomer.value : 
                       selectedInspectionType.value === 'KA门店' ? selectedKa.value :
                       selectedInspectionType.value === '其他门店' ? otherStoreName.value : '',
-    scanQuantityBackup: JSON.stringify(scanArr.value),
+    scanQuantityBackup: '[]',
     qrInspectionImageList,
     scanQuantity:scanArr.value.length,
-    backupField1: description.value
+    backupField1: description.value,
+    backupField2: backupField2.value,
+    inspectionSaveUrlDtoList:scanArr.value
   }
+
+  console.log('formData====>', formData)
+
+  
   uni.showLoading({
     title: '提交中...'
   })
@@ -957,17 +1141,26 @@ const submitForm = () => {
   
 }
 
+
+const showExample =()=>{
+  uni.previewImage({
+    urls: ["https://qr-uat.emdlz.com.cn/smt-service-master-data/commonUpload/getImageFile?fileId=69b6a697-7dfd-42bd-9297-9d799f67d70d"],
+  })
+}
 // 返回上一页
 const goBack = () => {
   uni.navigateBack()
 }
-
+const wholesaleMarket = ref<string[]>([])
 // 获取客户大仓列表
 const fetchCustomerList = async () => {
+  if (!checkLoginStatus()) return
+  
   try {
     const response = await businessApi.getCustomerList()
     customerList.value = response.data.customerList
     kaList.value = response.data.kaList
+    wholesaleMarket.value = response.data.wholesaleMarket
     console.log('客户大仓列表:', customerList.value)
   } catch (error) {
     console.error('获取客户列表失败:', error)
@@ -980,8 +1173,9 @@ const fetchCustomerList = async () => {
 // 页面加载时获取位置和列表数据
 onMounted(() => {
   getLocation()
-  fetchCustomerList()
-  
+  if (isLoggedIn.value) {
+    fetchCustomerList()
+  }
 })
 </script>
 
@@ -1109,6 +1303,53 @@ onMounted(() => {
   border-radius: 8rpx;
   font-size: 28rpx;
   background-color: #fafafa;
+}
+
+// 门店位置选择样式
+.store-location-container {
+  margin-top: 15rpx;
+}
+
+.store-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20rpx;
+  border: 2rpx solid #e0e0e0;
+  border-radius: 8rpx;
+  background-color: #fafafa;
+  cursor: pointer;
+  
+  &:active {
+    background-color: #f0f0f0;
+  }
+}
+
+.store-name-section {
+  flex: 1;
+  margin-right: 20rpx;
+}
+
+.store-name {
+  display: block;
+  font-size: 28rpx;
+  color: #333;
+  margin-bottom: 8rpx;
+}
+
+.store-address {
+  display: block;
+  font-size: 24rpx;
+  color: #666;
+  line-height: 1.4;
+}
+
+.location-tip {
+  display: block;
+  font-size: 24rpx;
+  color: #999;
+  margin-top: 10rpx;
+  text-align: center;
 }
 
 

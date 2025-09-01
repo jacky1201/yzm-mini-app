@@ -23,13 +23,12 @@
 		</view>
 		<view class='user-box'>
 			<view class='lt'>
-				<view class="name">{{ userData.loginName || '--' }}</view>
-				<view class="role">{{ userData.realName || '--' }}</view>
+				<view class="name">{{ isLoggedIn ? (userData.loginName || '--') : '未登录' }}</view>
+				<view class="role">{{ isLoggedIn ? (userData.realName || '--') : '请先登录后使用功能' }}</view>
 			</view>
-			<view class='rt' @click="userOut">
-
-				<uni-icons type="undo" size="20" style="margin-right: 10rpx;"></uni-icons>
-				<view>退出</view>
+			<view class='rt' @click="isLoggedIn ? userOut() : goToLogin()">
+				<uni-icons :type="isLoggedIn ? 'undo' : 'person'" size="20" style="margin-right: 10rpx;"></uni-icons>
+				<view>{{ isLoggedIn ? '退出' : '登录' }}</view>
 			</view>
 		</view>
 		<view v-if='versionNum.old'  class="version-box">version:{{ versionNum.old }}</view>
@@ -41,9 +40,37 @@
 	import { onLoad, onShow, onUnload } from '@dcloudio/uni-app'
 	import userApi from "@/api/user/user"
 	import businessApi from "@/api/business/"
-	import { computed, nextTick, onMounted, reactive, ref } from 'vue'
+	import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
+	import { useUserStore } from '@/store/user'
+
+	const userStore = useUserStore()
+
+	// 登录状态检查
+	const isLoggedIn = computed(() => {
+		return !!userStore.token
+	})
+
+	// 检查登录状态的通用方法
+	const checkLoginStatus = () => {
+		if (!isLoggedIn.value) {
+			uni.showModal({
+				title: '提示',
+				content: '请先登录后使用此功能',
+				confirmText: '去登录',
+				cancelText: '取消',
+				success: (res) => {
+					if (res.confirm) {
+						goToLogin()
+					}
+				}
+			})
+			return false
+		}
+		return true
+	}
 
 	const gotoDetailForm = () => {
+		if (!checkLoginStatus()) return
 		uni.navigateTo({
 			url: '/pages/index/detailForm'
 			// url: '/pages/qrcode/addOutCustomer?order=1111'
@@ -51,16 +78,25 @@
 	}
 	
 	const gotoList = () => {
+		if (!checkLoginStatus()) return
 		uni.navigateTo({
 			url: '/pages/index/list'
 		})
 	}
 	
 	const gotoUnrelated = ()=>{
+		if (!checkLoginStatus()) return
 		uni.navigateTo({
 			url:'/pages/qrcode/unrelated'
 		})
 	}
+
+	const goToLogin = () => {
+		uni.navigateTo({
+			url: '/pages/login/index'
+		})
+	}
+
 	const countData = reactive({
 		allCount: 0,
 		todayCount:0,
@@ -76,43 +112,75 @@
 		new:'',
 	})
 
-	//
-	//MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQCKg9OBS0/WVjNRefPFv5myZCUYPf8ThXmerMVBjYGJzNVxRj5c46sqlFjfpXhgz1Hjf2UNn3B9QQ6uXoHmck1I89suw9MaYQdpYWLvRPh66jRBvuxaoGGtPbVByoHN75iPJRK5bXIBiTozoJzQvHKzxKt4CJhgwns9oIR25RbpgwIDAQAB
-	onLoad(() => {
+	// 获取用户信息和统计数据
+	const fetchUserData = async () => {
+		if (!isLoggedIn.value) return
 		
-		if (!uni.getStorageSync('token')) {
-			uni.reLaunch({
-				url: '/pages/login/index'
-			})
-			return false
+		try {
+			const userRes = await userApi.getUser({})
+			userData.value = userRes.data
+		} catch (error) {
+			console.error('获取用户信息失败:', error)
 		}
-		
-		userApi.getUser({}).then(res => {
-			userData.value = res.data
-		})
-		
-		businessApi.getInspectionCount({}).then(res => {
-			countData.allCount = res.data.allCount
-			countData.todayCount = res.data.todayCount
-		})
-	
-
-	})
-
-
-
-
-	
-	const userOut = () => {
-		uni.removeStorageSync('token')
-		uni.reLaunch({
-			url: '/pages/login/index'
-		})
 	}
 
+	const fetchCountData = async () => {
+		if (!isLoggedIn.value) return
+		
+		try {
+			const countRes = await businessApi.getInspectionCount({})
+			countData.allCount = countRes.data.allCount
+			countData.todayCount = countRes.data.todayCount
+		} catch (error) {
+			console.error('获取统计数据失败:', error)
+		}
+	}
 
+	onLoad(() => {
+		// 页面加载时检查登录状态并更新数据
+		// 确保store状态与本地存储同步
+		const storedToken = uni.getStorageSync('token')
+		if (storedToken && !userStore.token) {
+			userStore.setToken(storedToken)
+		}
+		
+		if (isLoggedIn.value) {
+			fetchUserData()
+			fetchCountData()
+		}
+	})
+
+	onShow(() => {
+		// 页面显示时检查登录状态并更新数据
+		if (isLoggedIn.value) {
+			fetchUserData()
+			fetchCountData()
+		}
+	})
+
+	// 监听登录状态变化，当登录状态变为已登录时刷新数据
+	watch(isLoggedIn, (newValue, oldValue) => {
+		if (newValue && !oldValue) {
+			// 从未登录变为已登录，刷新数据
+			fetchUserData()
+			fetchCountData()
+		}
+	})
 	
-	
+	const userOut = () => {
+		// 使用store清除token，确保状态更新
+		userStore.clearToken()
+		userData.value = {
+			loginName: '',
+			realName: '',
+		}
+		countData.allCount = 0
+		countData.todayCount = 0
+		uni.showToast({
+			title: '已退出登录',
+			icon: 'success'
+		})
+	}
 </script>
 
 <style scoped lang="scss">

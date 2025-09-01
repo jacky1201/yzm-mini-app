@@ -74,7 +74,10 @@ export default {
 
   // 获取客户大仓列表
   async getCustomerList() {
-    return await http.post<{ customerList: string[]; kaList: string[] }>(`${basePath}/inspectionInfoPda/queryInspectionSelect`, {})
+    return await http.post<{ customerList: string[]; kaList: string[]; wholesaleMarket: string[] }>(
+      `${basePath}/inspectionInfoPda/queryInspectionSelect`,
+      {}
+    )
   },
 
   // 腾讯地图逆地理编码 - 根据经纬度获取地址
