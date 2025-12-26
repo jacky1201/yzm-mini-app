@@ -41,10 +41,30 @@ interface Data<T> {
 
 function request<T>(options: UniApp.RequestOptions) {
   return new Promise<Data<T>>((resolve, reject) => {
+    const requestTime = new Date().toISOString()
+    const fullUrl = options.url.startsWith('http') ? options.url : baseUrl + options.url
+
+    console.log('========== 发起请求 ==========')
+    console.log('时间:', requestTime)
+    console.log('方法:', options.method || 'GET')
+    console.log('URL:', fullUrl)
+    console.log('请求头:', options.header)
+    console.log('请求数据:', options.data)
+    console.log('============================')
+
     uni.request({
       ...options,
       // 响应成功
       success(res) {
+        const responseTime = new Date().toISOString()
+        console.log('========== 请求响应 ==========')
+        console.log('时间:', responseTime)
+        console.log('URL:', fullUrl)
+        console.log('状态码:', res.statusCode)
+        console.log('响应数据:', res.data)
+        console.log('响应头:', res.header)
+        console.log('============================')
+
         // 状态码 2xx， axios 就是这样设计的
         if (res.statusCode >= 200 && res.statusCode < 300) {
           // 2.1 提取核心数据 res.data
@@ -54,21 +74,52 @@ function request<T>(options: UniApp.RequestOptions) {
           // const memberStore = useMemberStore()
           // memberStore.clearProfile()
           // uni.navigateTo({ url: '/pages/login/login' })
+          console.error('========== 请求 401 未授权 ==========')
+          console.error('URL:', fullUrl)
+          console.error('响应数据:', res.data)
+          console.error('====================================')
           reject(res)
         } else {
           // 其他错误 -> 根据后端错误信息轻提示
+          console.error('========== 请求失败 ==========')
+          console.error('URL:', fullUrl)
+          console.error('状态码:', res.statusCode)
+          console.error('响应数据:', res.data)
+          console.error('================================')
+
+          const errorMsg = (res.data as Data<T>)?.msg
+          const safeMsg = typeof errorMsg === 'string' && errorMsg.trim() ? errorMsg : '请求错误'
+
           uni.showToast({
             icon: 'none',
-            title: (res.data as Data<T>).msg || '请求错误',
+            title: safeMsg,
+            duration: 2000,
           })
           reject(res)
         }
       },
       // 响应失败
       fail(err) {
+        const failTime = new Date().toISOString()
+        console.error('========== 请求失败 (fail) ==========')
+        console.error('时间:', failTime)
+        console.error('URL:', fullUrl)
+        console.error('错误对象:', err)
+        console.error('错误信息:', err?.errMsg)
+        console.error('错误码:', (err as any)?.errno)
+        console.error('完整错误:', JSON.stringify(err, null, 2))
+        console.error('====================================')
+
+        // 确保错误信息是字符串
+        let errorMessage = '网络错误，换个网络试试'
+        if (err?.errMsg && typeof err.errMsg === 'string') {
+          errorMessage = err.errMsg
+        }
+
         uni.showToast({
           icon: 'none',
-          title: '网络错误，换个网络试试',
+          title: errorMessage,
+          duration: 2000,
         })
         reject(err)
       },

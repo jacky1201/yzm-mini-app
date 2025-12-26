@@ -136,6 +136,8 @@
 		}
 	}
 
+
+
 	onLoad(() => {
 		// 页面加载时检查登录状态并更新数据
 		// 确保store状态与本地存储同步
@@ -148,6 +150,8 @@
 			fetchUserData()
 			fetchCountData()
 		}
+		// wxWorkLogin()
+
 	})
 
 	onShow(() => {

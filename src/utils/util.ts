@@ -59,10 +59,8 @@ const parseParam = function (url, data) {
  * @returns {string}
  */
 function formatPrice(price) {
-  if (typeof price === 'undefined')
-    return '--'
-  if (typeof price !== 'number')
-    return price
+  if (typeof price === 'undefined') return '--'
+  if (typeof price !== 'number') return price
   return String(Number(price).toFixed(2)).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
 }
 
@@ -139,9 +137,21 @@ function formatPrice(price) {
  */
 function formatRichText(html) {
   let newContent = html.replace(/<img[^>]*>/gi, (match) => {
-    match = match.replace(/style="[^"]+"/gi, '').replace(/style='[^']+'/gi, '').replace(/style=""/gi, '').replace(/style=''/gi, '')
-    match = match.replace(/width="[^"]+"/gi, '').replace(/width='[^']+'/gi, '').replace(/width=""/gi, '').replace(/width=''/gi, '')
-    match = match.replace(/height="[^"]+"/gi, '').replace(/height='[^']+'/gi, '').replace(/height=""/gi, '').replace(/height=''/gi, '')
+    match = match
+      .replace(/style="[^"]+"/gi, '')
+      .replace(/style='[^']+'/gi, '')
+      .replace(/style=""/gi, '')
+      .replace(/style=''/gi, '')
+    match = match
+      .replace(/width="[^"]+"/gi, '')
+      .replace(/width='[^']+'/gi, '')
+      .replace(/width=""/gi, '')
+      .replace(/width=''/gi, '')
+    match = match
+      .replace(/height="[^"]+"/gi, '')
+      .replace(/height='[^']+'/gi, '')
+      .replace(/height=""/gi, '')
+      .replace(/height=''/gi, '')
 
     return match
   })
@@ -157,8 +167,7 @@ function formatRichText(html) {
 function getAddr(StorageKey = 'ADDRESS') {
   const address = JSON.parse(uni.getStorageSync(StorageKey) || '[]')
   let addressInfo = null
-  if (address.length === 0)
-    return null
+  if (address.length === 0) return null
 
   for (let i = 0; i < address.length; i++) {
     if (address[i].chose) {
@@ -166,8 +175,7 @@ function getAddr(StorageKey = 'ADDRESS') {
       break
     }
   }
-  if (!addressInfo)
-    addressInfo = address[0]
+  if (!addressInfo) addressInfo = address[0]
 
   return addressInfo
 }
@@ -194,8 +202,7 @@ function getLocation() {
                     reject(res)
                   },
                 })
-              }
-              else if (res.confirm) {
+              } else if (res.confirm) {
                 uni.openSetting({
                   success(dataAu) {
                     if (dataAu.authSetting['scope.userLocation'] === true) {
@@ -210,8 +217,7 @@ function getLocation() {
                       })
                       // 再次授权，调用wx.getLocation的API
                       // that.getLocation();
-                    }
-                    else {
+                    } else {
                       uni.getLocation({
                         type: 'gcj02',
                         success(res) {
@@ -227,8 +233,7 @@ function getLocation() {
               }
             },
           })
-        }
-        else if (res.authSetting['scope.userLocation'] === undefined) {
+        } else if (res.authSetting['scope.userLocation'] === undefined) {
           // 调用wx.getLocation的API
           uni.getLocation({
             type: 'gcj02',
@@ -239,8 +244,7 @@ function getLocation() {
               reject(res)
             },
           })
-        }
-        else {
+        } else {
           uni.getLocation({
             type: 'gcj02',
             success(res) {

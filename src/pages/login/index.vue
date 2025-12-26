@@ -35,6 +35,7 @@
 			</view>
 
 			<button class='login-btn' @click='login' :disabled="!isPrivacyAgreed">登录</button>
+			<button class='login-btn' style="margin-top: 20rpx;" @click='wxWorkLogin' >企业微信登录</button>
 		</view>
 
 
@@ -46,6 +47,16 @@
 	import JSEncrypt from 'jsencrypt'
 	import userApi from "@/api/user/user"
 	import { useUserStore } from '@/store/user'
+
+	// 微信企业微信类型声明
+	declare const wx: {
+		qy: {
+			login: (options: {
+				success?: (res: { code: string; errMsg: string }) => void;
+				fail?: (err: any) => void;
+			}) => void;
+		};
+	};
 	
 	const encryptor = new JSEncrypt()
 	encryptor.setPublicKey('MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDB5Eav34fVVvcBWW/sso9fMl2wNmNmHu998UuYevdbXADi3FVfeBaWpft5Br4cQGlPG3VzY+lSWFVj/RSBU9OaG23blDkmy7MCTXBzfjzVlssezSz7CxIJ1b6+3CFM7xQ9Fbu8Kv3YXLPk5tI7hon6NQlH+a+t0jDvymeQRZKWCQIDAQAB')
@@ -72,6 +83,62 @@
 				},
 			]
 		},
+	}
+
+	const wxWorkLogin = () => {
+
+		//需要先同意隐私条款
+		if(!isPrivacyAgreed.value){
+			uni.showToast({
+				title: '请先同意隐私条款',
+				icon: 'none'
+			})
+			return
+		}
+		uni.showLoading({
+			title: '登录中...'
+		})
+		wx.qy.login({
+			success: (res: any) => {
+				uni.hideLoading()
+				if(res.errMsg === 'qy__login:ok'){
+					userApi.getQyLogin({code: res.code}).then((res: any) => {
+					// 检查返回的token是否有效
+					if (res.data && res.data.token) {
+						// 使用store设置token，确保状态更新
+							userStore.setToken(res.data.token)
+							uni.showToast({
+								icon: 'success',
+								title: "登录成功"
+							})
+							// 登录成功后返回上一页，如果没有上一页则跳转到首页
+							const pages = getCurrentPages()
+							if (pages.length > 1) {
+								uni.navigateBack()
+							} else {
+								// 使用 reLaunch 跳转到首页，确保页面重新加载
+								uni.reLaunch({
+									url: '/pages/index/index'
+								})
+							}
+						} else {
+							// token无效的情况
+							uni.showToast({
+								title: '登录失败，请检查用户名和密码',
+								icon: 'none'
+							})
+						}
+					})
+				}
+			},
+			fail: (err) => {
+				uni.hideLoading()
+				uni.showToast({
+					title: '登录失败，请稍后重试',
+					icon: 'none'
+				})
+			}
+		})
 	}
 	
 	const formRef = ref()

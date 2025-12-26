@@ -53,6 +53,7 @@
     "@dcloudio/uni-mp-weixin": "3.0.0-3081220230817001",
     "@dcloudio/uni-quickapp-webview": "3.0.0-3081220230817001",
     "@dcloudio/uni-ui": "^1.4.28",
+    "@qiun/ucharts": "2.5.0-20230101",
     "jsencrypt": "^3.3.2",
     "pinia": "2.0.36",
     "pinia-plugin-persistedstate": "^3.2.0",

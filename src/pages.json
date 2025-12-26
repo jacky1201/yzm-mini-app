@@ -48,6 +48,20 @@
 				"navigationBarTitleText": "用户协议",
 				"navigationBarBackgroundColor": "#522870"
 			}
+		},
+		{
+			"path": "pages/detail/index",
+			"style": {
+				"navigationBarTitleText": "稽查详情",
+				"navigationBarBackgroundColor": "#522870"
+			}
+		},
+		{
+			"path": "pages/detail/retrospect",
+			"style": {
+				"navigationBarTitleText": "产品追溯",
+				"navigationBarBackgroundColor": "#522870"
+			}
 		}
   ],
  

@@ -10,4 +10,8 @@ export default {
   async getLastVersion(data: any) {
     return await http.get(`/smt-service-core-business/dnCodePda/getLastVersion`, data)
   },
+
+  async getQyLogin(data: any) {
+    return await http.post(`/smt-service-auth/authApi/weChatlogin`, data)
+  },
 }

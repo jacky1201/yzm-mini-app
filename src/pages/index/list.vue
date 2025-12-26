@@ -23,11 +23,15 @@
       
              <!-- 稽查点类型选择 -->
        <view class="type-filter">
-         <text class="filter-label">稽查点类型:</text>
+         <text class="filter-label">稽查类型:</text>
          <view class="type-selector" @click="showTypeSelector">
            <text class="type-text">{{ selectedType || '请选择' }}</text>
            <uni-icons type="right" size="16" color="#666"></uni-icons>
          </view>
+       </view>
+       <view class="filter-btn-group">
+        <button class="filter-btn" @click="resetFilter">重置</button>
+        <button class="search-btn" @click="fetchInspectionList">刷新</button>
        </view>
     </view>
 
@@ -55,7 +59,7 @@
         <view class="item-content">
           <view class="item-header">
             <uni-icons type="calendar" size="16" color="#666"></uni-icons>
-            <text class="item-time">{{ item.inspectionTime }}</text>
+            <text class="item-time">{{ formatInspectionTime(item.inspectionTime) }}</text>
           </view>
           <view class="item-info">
             <text class="info-text">稽查点类型: {{ item.inspectionPointType }}</text>
@@ -129,11 +133,10 @@ const dateRange = ref<[number, number] | []>([])
 
 // 稽查点类型选项
 const auditTypeOptions = [
+  '批发市场',
   '客户大仓',
   'KA门店',
   '其他门店',
-  '批发市场',
-
 ]
 
 // 选中的稽查点类型
@@ -176,6 +179,32 @@ const formatDateTime = (timestamp: number): string => {
   return `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`
 }
 
+// 格式化稽查时间，添加8小时时差
+const formatInspectionTime = (timeStr: string): string => {
+  if (!timeStr) return ''
+  
+  try {
+    // 解析时间字符串
+    const date = new Date(timeStr)
+    
+    // 添加8小时 (8 * 60 * 60 * 1000 毫秒)
+    const adjustedDate = new Date(date.getTime() + 8 * 60 * 60 * 1000)
+    
+    // 格式化为 YYYY-MM-DD HH:mm:ss
+    const year = adjustedDate.getFullYear()
+    const month = String(adjustedDate.getMonth() + 1).padStart(2, '0')
+    const day = String(adjustedDate.getDate()).padStart(2, '0')
+    const hours = String(adjustedDate.getHours()).padStart(2, '0')
+    const minutes = String(adjustedDate.getMinutes()).padStart(2, '0')
+    const seconds = String(adjustedDate.getSeconds()).padStart(2, '0')
+    
+    return `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`
+  } catch (error) {
+    console.error('时间格式化错误:', error)
+    return timeStr // 如果解析失败，返回原始字符串
+  }
+}
+
 // 获取稽查记录列表
 const fetchInspectionList = async () => {
   if (!checkLoginStatus()) return
@@ -186,7 +215,8 @@ const fetchInspectionList = async () => {
     // 构建请求参数
     const params = {
       startTime: dateRange.value[0] ? formatDateTime(dateRange.value[0]) : '',
-      endTime: dateRange.value[1] ? formatDateTime(dateRange.value[1]) : '',
+      //结束时间需要时23:59:59
+      endTime: dateRange.value[1] ? (formatDateTime(dateRange.value[1]).split(' ')[0]) + ' 23:59:59' : '',
       inspectionPointType: selectedType.value || '',
       marketName: '',
       customerStoreName: '',
@@ -213,6 +243,13 @@ const onDateRangeChange = (value: [number, number]) => {
   console.log('日期范围变化:', value)
   dateRange.value = value
   // 重新获取数据
+  fetchInspectionList()
+}
+
+// 重置筛选条件
+const resetFilter = () => {
+  dateRange.value = []
+  selectedType.value = ''
   fetchInspectionList()
 }
 
@@ -243,8 +280,11 @@ const handleItemClick = (item: AuditRecord) => {
   // console.log('点击了稽查记录:', item)
   // uni.showToast({
   //   title: `点击了记录 ${item.id}`,
-  //   icon: 'none'
+  //   icon: 'none' 
   // })
+  uni.navigateTo({
+    url: `/pages/detail/index?id=${item.id}`
+  })
 }
 
 // 页面加载时获取数据
@@ -272,7 +312,7 @@ onMounted(() => {
 }
 
 .time-filter {
-  margin-bottom: 30rpx;
+  margin-bottom: 20rpx;
 }
 
 .time-input-group {
@@ -434,4 +474,26 @@ onMounted(() => {
   border-radius: 50%;
   background-color: #ffd700;
 }
+.filter-btn,.search-btn {
+  background-color: #fff;
+  color: #522870;
+  border: none;
+  border-radius: 8rpx;
+  padding: 10rpx 20rpx;
+  font-size: 28rpx;
+  flex: 1;
+  height: 60rpx;
+  line-height: 40rpx;
+}
+
+.search-btn{
+  background-color: #522870;
+  color: #fff;
+}
+.filter-btn-group {
+  display: flex;
+  gap: 20rpx;
+  margin-top: 20rpx;
+}
+
 </style>

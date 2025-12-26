@@ -1,5 +1,5 @@
 import http from '@/utils/request'
-import { getTencentMapKey } from '@/utils/config'
+import { geocode, type AmapGeocodeResponse } from '@/utils/amap'
 
 const basePath = '/smt-service-core-business'
 
@@ -22,30 +22,6 @@ interface InspectionRecord {
   marketName: string
   customerStoreName: string
   scanQuantity: number
-}
-
-// 腾讯地图逆地理编码响应接口
-interface TencentGeocodeResponse {
-  status: number
-  message: string
-  result: {
-    formatted_addresses: {
-      recommend: string
-      rough: string
-    }
-    address_component: {
-      nation: string
-      province: string
-      city: string
-      district: string
-      street: string
-      street_number: string
-    }
-    location: {
-      lat: number
-      lng: number
-    }
-  }
 }
 
 // 文件上传响应接口
@@ -80,16 +56,10 @@ export default {
     )
   },
 
-  // 腾讯地图逆地理编码 - 根据经纬度获取地址
-  async getAddressFromLocation(latitude: number, longitude: number) {
-    const key = getTencentMapKey()
-    if (!key || key === 'your_tencent_map_key_here') {
-      throw new Error('请配置腾讯地图API密钥')
-    }
-    return await http.get<TencentGeocodeResponse>(
-      `https://apis.map.qq.com/ws/geocoder/v1/?location=${latitude},${longitude}&key=${key}&get_poi=0`,
-      {}
-    )
+  // 高德地图逆地理编码 - 根据经纬度获取地址
+  // H5 环境使用 @amap/amap-jsapi-loader，其他环境使用 Web Service API
+  async getAddressFromLocation(latitude: number, longitude: number): Promise<AmapGeocodeResponse> {
+    return await geocode(latitude, longitude)
   },
 
   // 文件上传接口
@@ -103,7 +73,17 @@ export default {
   },
 
   // 保存稽查数据
+
   async saveInspectionInfo(data: object) {
     return await http.post(`${basePath}/inspectionInfoPda/saveInspectionInfo`, data)
+  },
+
+  async getInspectionDetail(data: object) {
+    return await http.post(`/smt-service-core-intf/inspectionQuery/queryInspectionDetails`, data)
+  },
+
+  // 查询产品溯源详情
+  async queryProductRetrospectDetails(data: object) {
+    return await http.post(`/smt-service-core-intf/inspectionQuery/queryProductDetails`, data)
   },
 }
