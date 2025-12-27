@@ -38,6 +38,43 @@ interface ManualInputParams {
   activationDateHHmm: string
 }
 
+// 产品溯源详情 - 历史记录项
+export interface ProductDetailsHistoryVo {
+  name: string
+  time: string
+  address: string
+  freshness: number | null
+  inspector: string | null
+  inspectionLocation: string | null
+  bu: string | null
+  province: string | null
+  city: string | null
+  createTime: string | null
+}
+
+// 产品溯源详情 - 主数据
+export interface ProductDetailsVo {
+  bachNo: string
+  product: string
+  productDate: string
+  sku: string
+  imei: string | null
+  qrCode: string | null
+  inspectionCount: number
+  freshness: number | null
+  isZp: boolean
+  historyDetails: ProductDetailsHistoryVo[]
+}
+
+// 产品溯源详情接口响应
+export interface ProductRetrospectDetailsResponse {
+  success: boolean
+  msg: string
+  errorCode: string
+  data: ProductDetailsVo
+  message: string
+}
+
 export default {
   async getInspectionCount(data: any) {
     return await http.get(`${basePath}/inspectionInfoPda/getInspectionCount`, data)
@@ -83,7 +120,7 @@ export default {
   },
 
   // 查询产品溯源详情
-  async queryProductRetrospectDetails(data: object) {
-    return await http.post(`/smt-service-core-intf/inspectionQuery/queryProductDetails`, data)
+  async queryProductRetrospectDetails(data: { qrCode: string }): Promise<ProductRetrospectDetailsResponse> {
+    return await http.post<ProductDetailsVo>(`/smt-service-core-intf/inspectionQuery/queryProductDetails`, data) as any
   },
 }

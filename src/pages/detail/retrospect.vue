@@ -1,13 +1,13 @@
 <template>
 	<view class="container">
-		<view class="detail-box">
-			<view class="title">奥利奥原味夹心饼干</view>
+		<view class="detail-box" v-if="productData">
+			<view class="title">{{ productData.product || '未知产品' }}</view>
 			<view class="item">
                 <view class="label">
                 批次号：
                 </view>
                 <view class="value">
-                    12344567890
+                    {{ productData.bachNo || '--' }}
                 </view>
             </view>
 			<view class="item">
@@ -15,7 +15,7 @@
                 生产日期：
                 </view>
                 <view class="value">
-                    12344567890
+                    {{ formatDate(productData.productDate) || '--' }}
                 </view>
             </view>
 			<view class="item">
@@ -23,28 +23,27 @@
                 保质期至：
                 </view>
                 <view class="value">
-                    12344567890
+                    {{ expiryDate || '--' }}
                 </view>
             </view>
 			<view class="item">
                 <view class="label">
-                产品新鲜度：330 Days
+                产品新鲜度：{{ productData.freshness ? productData.freshness + ' Days' : '--' }}
                 </view>
                 <view class="value" style="color: #FF6A34;">
-                    80%
+                    {{ freshnessPercent }}%
                 </view>
             </view>
 			<view class="progress-bar-bg">
-				<view class="progress-bar-fill" style="width: 80%;"></view>
+				<view class="progress-bar-fill" :style="`width: ${freshnessPercent}%;`"></view>
 			</view>
-			<view class="tag-container">
+			<view class="tag-container" v-if="productData.isZp">
 				<view class="tag">产品已验证</view>
 			</view>
 			<view class="tag-container">
-				
-				<view class="tag b-tag">市场稽查：1次</view>
-				<view class="tag b-tag">终端门店：3次</view>
-				<view class="tag b-tag">消费者：3次</view>
+				<view class="tag b-tag" v-if="inspectionStats.market > 0">市场稽查：{{ inspectionStats.market }}次</view>
+				<view class="tag b-tag" v-if="inspectionStats.store > 0">终端门店：{{ inspectionStats.store }}次</view>
+				<view class="tag b-tag" v-if="inspectionStats.consumer > 0">消费者：{{ inspectionStats.consumer }}次</view>
 			</view>
 		</view>
 
@@ -121,21 +120,91 @@
 </template>
 
 <script lang="ts" setup>
-import { ref } from 'vue';
-import  businessApi  from '@/api/business';
+import { ref, computed } from 'vue';
+import businessApi, { type ProductDetailsVo, type ProductDetailsHistoryVo } from '@/api/business';
 import { onLoad } from '@dcloudio/uni-app';
 
-onLoad((options:any) => {
-	if(options.qrCode){
+// 产品详情数据
+const productData = ref<ProductDetailsVo | null>(null);
+
+// 默认数据（接口调不通时使用）
+const defaultProductData: ProductDetailsVo = {
+	bachNo: 'batch20250501001 zUIT2S',
+	product: '奥利奥梦想限定系列 97G CVS',
+	productDate: '2025-09-25T13:01:38.789+00:00',
+	sku: '4325613',
+	imei: null,
+	qrCode: null,
+	inspectionCount: 2,
+	freshness: 330,
+	isZp: true,
+	historyDetails: [
+		{
+			name: '生产加工',
+			time: '2025-06-01T10:10:20.000+00:00',
+			address: '湖西工厂',
+			freshness: 0,
+			inspector: null,
+			inspectionLocation: null,
+			bu: null,
+			province: null,
+			city: null,
+			createTime: null
+		},
+		{
+			name: '苏州CN80',
+			time: '2025-08-19T15:21:39.733+00:00',
+			address: '',
+			freshness: 0,
+			inspector: null,
+			inspectionLocation: null,
+			bu: null,
+			province: null,
+			city: null,
+			createTime: null
+		},
+		{
+			name: '市场稽查',
+			time: '2025-10-30T02:23:02.000+00:00',
+			address: '江苏省南京市鼓楼区山西路124号',
+			freshness: null,
+			inspector: 'SZ',
+			inspectionLocation: null,
+			bu: '',
+			province: '江苏省',
+			city: '南京市',
+			createTime: null
+		}
+	]
+};
+
+onLoad((options: any) => {
+	if (options.qrCode) {
 		getDetailData(options.qrCode);
+	} else {
+		// 接口调不通时使用默认值
+		productData.value = defaultProductData;
 	}
 });
 
-const getDetailData = (qrCode:string) => {
-	businessApi.queryProductRetrospectDetails({ qrCode }).then((res) => {
-		console.log(res);
-	});
+const getDetailData = (qrCode: string) => {
+	businessApi.queryProductRetrospectDetails({ qrCode })
+		.then((res) => {
+			console.log(res);
+			if (res.success && res.data) {
+				productData.value = res.data;
+			} else {
+				// 接口失败时使用默认值
+				productData.value = defaultProductData;
+			}
+		})
+		.catch((err) => {
+			console.error('获取详情失败:', err);
+			// 接口调不通时使用默认值
+			productData.value = defaultProductData;
+		});
 };
+
 const expandedIndex = ref<number | null>(null);
 
 const toggleDetail = (index: number) => {
@@ -146,54 +215,127 @@ const toggleDetail = (index: number) => {
 	}
 };
 
-const timelineList = ref([
-	{
-		title: '民生商贸城',
-		dateTime: '2025-12-17 09:00',
-		location: '北京市朝阳区',
-		freshness: 330,
-		status: '已完成',
-		statusClass: 'status-completed',
-		details: null
-	},
-	{
-		title: '北京朝阳大悦城超市',
-		dateTime: '2025-12-17 09:00',
-		location: '北京市朝阳区',
-		freshness: 325,
-		status: '已上架',
-		statusClass: 'status-shelved',
-		details: null
-	},
-	{
-		title: '市场稽查',
-		dateTime: '2025-12-17 14:00',
-		location: '北京朝阳大悦城超市',
-		freshness: 315,
-		status: '已稽查',
-		statusClass: 'status-inspected',
-		details: [
-			{ label: '稽查时间', value: '2025-12-17 14:00' },
-			{ label: '稽查人员', value: '李芳 (工号: 00567)' },
-			{ label: 'BU', value: '华北区' },
-			{ label: '省份', value: '北京市' },
-			{ label: '城市', value: '北京' },
-			{ label: '稽查地点', value: '朝阳大悦城超市休闲食品区' }
-		]
-	},
-	{
-		title: '消费者购买',
-		dateTime: '2025-12-17 15:30',
-		location: '北京市朝阳区',
-		freshness: 310,
-		status: '已购买',
-		statusClass: 'status-purchased',
-		details: [
-			{ label: '参与活动', value: '新年红包活动' },
-			{ label: '获得奖励', value: '1元红包' }
-		]
+// 格式化日期
+const formatDate = (dateStr: string | null): string => {
+	if (!dateStr) return '';
+	const date = new Date(dateStr);
+	const year = date.getFullYear();
+	const month = String(date.getMonth() + 1).padStart(2, '0');
+	const day = String(date.getDate()).padStart(2, '0');
+	return `${year}-${month}-${day}`;
+};
+
+// 格式化日期时间
+const formatDateTime = (dateStr: string | null): string => {
+	if (!dateStr) return '';
+	const date = new Date(dateStr);
+	const year = date.getFullYear();
+	const month = String(date.getMonth() + 1).padStart(2, '0');
+	const day = String(date.getDate()).padStart(2, '0');
+	const hours = String(date.getHours()).padStart(2, '0');
+	const minutes = String(date.getMinutes()).padStart(2, '0');
+	return `${year}-${month}-${day} ${hours}:${minutes}`;
+};
+
+// 计算保质期至（假设保质期为365天）
+const expiryDate = computed(() => {
+	if (!productData.value?.productDate) return '';
+	const productDate = new Date(productData.value.productDate);
+	productDate.setDate(productDate.getDate() + 365);
+	return formatDate(productDate.toISOString());
+});
+
+// 计算新鲜度百分比
+const freshnessPercent = computed(() => {
+	if (!productData.value?.freshness) return 0;
+	return Math.round((productData.value.freshness / 365) * 100);
+});
+
+// 统计各类稽查次数
+const inspectionStats = computed(() => {
+	if (!productData.value?.historyDetails) {
+		return { market: 0, store: 0, consumer: 0 };
 	}
-]);
+	
+	let market = 0; // 市场稽查
+	let store = 0; // 终端门店
+	let consumer = 0; // 消费者
+	
+	productData.value.historyDetails.forEach((item) => {
+		if (item.name.includes('市场稽查') || item.name.includes('稽查')) {
+			market++;
+		} else if (item.name.includes('门店') || item.name.includes('超市') || item.name.includes('商店')) {
+			store++;
+		} else if (item.name.includes('消费者') || item.name.includes('购买')) {
+			consumer++;
+		}
+	});
+	
+	return { market, store, consumer };
+});
+
+// 转换历史记录为时间线数据
+const timelineList = computed(() => {
+	if (!productData.value?.historyDetails) return [];
+	
+	return productData.value.historyDetails.map((item: ProductDetailsHistoryVo) => {
+		const isInspection = item.name.includes('市场稽查') || item.name.includes('稽查');
+		const isStore = item.name.includes('门店') || item.name.includes('超市') || item.name.includes('商店');
+		const isConsumer = item.name.includes('消费者') || item.name.includes('购买');
+		const isProduction = item.name.includes('生产') || item.name.includes('加工');
+		
+		let status = '已完成';
+		let statusClass = 'status-completed';
+		
+		if (isInspection) {
+			status = '已稽查';
+			statusClass = 'status-inspected';
+		} else if (isStore) {
+			status = '已上架';
+			statusClass = 'status-shelved';
+		} else if (isConsumer) {
+			status = '已购买';
+			statusClass = 'status-purchased';
+		} else if (isProduction) {
+			status = '已完成';
+			statusClass = 'status-completed';
+		}
+		
+		// 构建详情数据
+		const details: Array<{ label: string; value: string }> = [];
+		
+		if (isInspection) {
+			if (item.time) {
+				details.push({ label: '稽查时间', value: formatDateTime(item.time) });
+			}
+			if (item.inspector) {
+				details.push({ label: '稽查人员', value: item.inspector });
+			}
+			if (item.bu) {
+				details.push({ label: 'BU', value: item.bu });
+			}
+			if (item.province) {
+				details.push({ label: '省份', value: item.province });
+			}
+			if (item.city) {
+				details.push({ label: '城市', value: item.city });
+			}
+			if (item.inspectionLocation) {
+				details.push({ label: '稽查地点', value: item.inspectionLocation });
+			}
+		}
+		
+		return {
+			title: item.name,
+			dateTime: formatDateTime(item.time),
+			location: item.address || '未知地址',
+			freshness: item.freshness ?? 0,
+			status,
+			statusClass,
+			details: details.length > 0 ? details : null
+		};
+	});
+});
 </script>
 
 <style lang="scss" scoped>
